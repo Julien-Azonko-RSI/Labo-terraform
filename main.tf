@@ -8,7 +8,7 @@ terraform {
 }
 
 provider "docker" {
-  host = "npipe:////./pipe/docker_engine"
+  host = "npipe:////./pipe/dockerDesktopLinuxEngine"
 }
 
 resource "docker_network" "labo" {
@@ -31,4 +31,38 @@ resource "docker_container" "web" {
     internal = 80
     external = 8080
   }
+
+  # Page de statut lue par l'exporteur (port non publié sur Windows)
+  upload {
+    file    = "/etc/nginx/conf.d/status.conf"
+    content = <<-EOT
+      server {
+        listen 8081;
+        location /stub_status {
+          stub_status;
+        }
+      }
+    EOT
+  }
+}
+
+resource "docker_image" "exporter" {
+  name = "nginx/nginx-prometheus-exporter:latest"
+}
+
+resource "docker_container" "exporter" {
+  name    = "nginx-exporter"
+  image   = docker_image.exporter.image_id
+  command = ["--nginx.scrape-uri=http://serveur-web:8081/stub_status"]
+
+  networks_advanced {
+    name = docker_network.labo.name
+  }
+
+  ports {
+    internal = 9113
+    external = 9113
+  }
+
+  depends_on = [docker_container.web]
 }
