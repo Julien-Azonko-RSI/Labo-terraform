@@ -96,3 +96,42 @@ resource "docker_container" "prometheus" {
     EOT
   }
 }
+resource "docker_image" "grafana" {
+  name = "grafana/grafana:latest"
+}
+
+resource "docker_volume" "grafana" {
+  name = "grafana-data"
+}
+
+resource "docker_container" "grafana" {
+  name  = "grafana"
+  image = docker_image.grafana.image_id
+
+  networks_advanced {
+    name = docker_network.labo.name
+  }
+
+  ports {
+    internal = 3000
+    external = 3000
+  }
+
+  volumes {
+    volume_name    = docker_volume.grafana.name
+    container_path = "/var/lib/grafana"
+  }
+
+  upload {
+    file    = "/etc/grafana/provisioning/datasources/prometheus.yml"
+    content = <<-EOT
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          access: proxy
+          url: http://prometheus:9090
+          isDefault: true
+    EOT
+  }
+}
